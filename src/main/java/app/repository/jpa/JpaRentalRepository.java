@@ -1,9 +1,14 @@
-package app;
+package app.repository.jpa;
 
-import org.springframework.data.domain.Sort;
+import app.model.Bike;
+import app.model.BikeWithCustomer;
+import app.model.Customer;
+import app.repository.RentalRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Repository
 class JpaRentalRepository implements RentalRepository {
@@ -31,13 +36,21 @@ class JpaRentalRepository implements RentalRepository {
     }
 
     @Override
-    public List<Bike> findAllBikes() {
-        return bikes.findAllWithCustomers().stream().map(BikeEntity::toBike).toList();
+    public List<Bike> findBikes(String model, Boolean available) {
+        if (containsNul(model)) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>(bikes.findBikes(model, available));
     }
 
     @Override
-    public List<BikeWithCustomer> findAllBikesWithCustomers() {
-        return bikes.findAllWithCustomers().stream().map(BikeEntity::toBikeWithCustomer).toList();
+    public List<BikeWithCustomer> findBikesWithCustomers(String model, Boolean available) {
+        if (containsNul(model)) {
+            return List.of();
+        }
+        return bikes.findWithCustomers(model, available).stream()
+                .map(BikeEntity::toBikeWithCustomer)
+                .toList();
     }
 
     @Override
@@ -69,8 +82,13 @@ class JpaRentalRepository implements RentalRepository {
     }
 
     @Override
-    public List<Customer> findAllCustomers() {
-        return customers.findAll(Sort.by("id")).stream().map(CustomerEntity::toCustomer).toList();
+    public List<Customer> findCustomers(String name, String type) {
+        if (containsNul(name)) {
+            return new ArrayList<>();
+        }
+        return customers.findMatching(name, type).stream()
+                .map(CustomerEntity::toCustomer)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     @Override
@@ -87,5 +105,10 @@ class JpaRentalRepository implements RentalRepository {
     @Override
     public long countRentedBikes(long customerId) {
         return bikes.countByCustomer_Id(customerId);
+    }
+
+    // PostgreSQL text cannot contain a zero byte, so this filter cannot match any row.
+    private boolean containsNul(String value) {
+        return value != null && value.indexOf('\0') >= 0;
     }
 }

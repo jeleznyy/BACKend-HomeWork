@@ -1,4 +1,4 @@
-package app;
+package app.model;
 
 public class Bike {
     private final long id;
@@ -9,7 +9,7 @@ public class Bike {
         this(id, model, null);
     }
 
-    Bike(long id, String model, Long customerId) {
+    public Bike(long id, String model, Long customerId) {
         this.id = id;
         this.model = model;
         this.customerId = customerId;
@@ -31,15 +31,15 @@ public class Bike {
         return customerId == null;
     }
 
-    Bike withModel(String model) {
+    public Bike withModel(String model) {
         return new Bike(id, model, customerId);
     }
 
-    Bike rentTo(long customerId) {
+    public Bike rentTo(long customerId) {
         return new Bike(id, model, customerId);
     }
 
-    Bike returnToShop() {
+    public Bike returnToShop() {
         return new Bike(id, model, null);
     }
 }

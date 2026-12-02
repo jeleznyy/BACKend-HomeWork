@@ -1,5 +1,7 @@
-package app;
+package app.repository.jpa;
 
+import app.model.Bike;
+import app.model.BikeWithCustomer;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

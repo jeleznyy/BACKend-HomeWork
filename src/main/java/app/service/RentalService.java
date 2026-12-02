@@ -1,9 +1,12 @@
-package app;
+package app.service;
 
+import app.model.Bike;
+import app.model.BikeWithCustomer;
+import app.model.Customer;
+import app.repository.RentalRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -11,7 +14,7 @@ import java.util.List;
 public class RentalService {
     private final RentalRepository repository;
 
-    RentalService(RentalRepository repository) {
+    public RentalService(RentalRepository repository) {
         this.repository = repository;
     }
 
@@ -29,19 +32,11 @@ public class RentalService {
     }
 
     public List<Bike> getBikes(String model, Boolean available) {
-        List<Bike> result = new ArrayList<>();
-        for (Bike bike : repository.findAllBikes()) {
-            if (matchesBike(bike.getModel(), bike.isAvailable(), model, available)) {
-                result.add(bike);
-            }
-        }
-        return result;
+        return repository.findBikes(model, available);
     }
 
     public List<BikeWithCustomer> getBikesWithCustomers(String model, Boolean available) {
-        return repository.findAllBikesWithCustomers().stream()
-                .filter(bike -> matchesBike(bike.model(), bike.available(), model, available))
-                .toList();
+        return repository.findBikesWithCustomers(model, available);
     }
 
     @Transactional
@@ -88,17 +83,7 @@ public class RentalService {
         if (type != null) {
             checkType(type);
         }
-        List<Customer> result = new ArrayList<>();
-        for (Customer customer : repository.findAllCustomers()) {
-            if (name != null && !customer.getName().contains(name)) {
-                continue;
-            }
-            if (type != null && !customer.getType().equals(type)) {
-                continue;
-            }
-            result.add(customer);
-        }
-        return result;
+        return repository.findCustomers(name, type);
     }
 
     @Transactional
@@ -149,11 +134,6 @@ public class RentalService {
         Bike returned = bike.returnToShop();
         repository.saveBike(returned);
         return returned;
-    }
-
-    private boolean matchesBike(String bikeModel, boolean bikeAvailable, String model, Boolean available) {
-        return (model == null || bikeModel.contains(model))
-                && (available == null || bikeAvailable == available);
     }
 
     private Bike requireBike(Bike bike) {

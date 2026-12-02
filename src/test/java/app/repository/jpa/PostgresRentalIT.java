@@ -1,22 +1,31 @@
-package app;
+package app.repository.jpa;
 
+import app.model.Bike;
+import app.model.BikeWithCustomer;
+import app.model.Customer;
+import app.service.RentalService;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -25,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@Import(PostgresRentalIT.DatabaseConfig.class)
 class PostgresRentalIT {
     @Autowired
     private RentalService service;
@@ -35,13 +45,13 @@ class PostgresRentalIT {
     @Autowired
     private EntityManagerFactory entityManagerFactory;
 
-    @DynamicPropertySource
-    static void testDatabase(DynamicPropertyRegistry properties) {
-        String url = System.getenv("TEST_DB_URL");
-        if (url == null || url.isBlank()) {
-            throw new IllegalStateException("Укажи TEST_DB_URL для отдельной базы тестов");
+    @TestConfiguration(proxyBeanMethods = false)
+    static class DatabaseConfig {
+        @Bean
+        @ServiceConnection
+        PostgreSQLContainer postgres() {
+            return new PostgreSQLContainer("postgres:18");
         }
-        properties.add("spring.datasource.url", () -> url);
     }
 
     @Test
@@ -86,6 +96,69 @@ class PostgresRentalIT {
     }
 
     @Test
+    void listFiltersMatchLiteralSubstringsAndAvailability() {
+        String marker = "Match " + UUID.randomUUID();
+        String fragment = marker + "%_\\";
+        Bike free = service.createBike(fragment + " free");
+        Bike occupied = service.createBike(fragment + " occupied");
+        Bike other = service.createBike(marker + "12 other");
+        Customer regular = service.createCustomer(fragment + " regular", "regular");
+        Customer premium = service.createCustomer(fragment + " premium", "premium");
+        service.rentBike(regular.getId(), occupied.getId());
+
+        assertEquals(List.of(free.getId(), occupied.getId()),
+                service.getBikes(fragment, null).stream().map(Bike::getId).toList());
+        assertEquals(List.of(free.getId()),
+                service.getBikes(fragment, true).stream().map(Bike::getId).toList());
+        assertEquals(List.of(occupied.getId()),
+                service.getBikes(fragment, false).stream().map(Bike::getId).toList());
+        assertEquals(List.of(occupied.getId()),
+                service.getBikesWithCustomers(fragment, false).stream().map(BikeWithCustomer::id).toList());
+        assertEquals(List.of(free.getId()),
+                service.getBikesWithCustomers(fragment, true).stream().map(BikeWithCustomer::id).toList());
+        assertTrue(service.getBikes("m" + marker.substring(1), null).isEmpty());
+        assertEquals(List.of(regular.getId(), premium.getId()),
+                service.getCustomers(fragment, null).stream().map(Customer::getId).toList());
+        assertEquals(List.of(premium.getId()),
+                service.getCustomers(fragment, "premium").stream().map(Customer::getId).toList());
+        assertTrue(service.getBikes(marker + "\0", null).isEmpty());
+        assertTrue(service.getBikesWithCustomers(marker + "\0", null).isEmpty());
+        assertTrue(service.getCustomers(marker + "\0", null).isEmpty());
+
+        service.returnBike(regular.getId(), occupied.getId());
+        service.deleteBike(occupied.getId());
+        service.deleteBike(free.getId());
+        service.deleteBike(other.getId());
+        service.deleteCustomer(regular.getId());
+        service.deleteCustomer(premium.getId());
+    }
+
+    @Test
+    void legacyRentalKeepsUnknownTimeUntilBikeIsRentedAgain() {
+        String model = "Legacy rental " + UUID.randomUUID();
+        long customerId = service.createCustomer("Legacy rider", "regular").getId();
+        long bikeId = jdbc.queryForObject("insert into bikes (model, customer_id) values (?, ?) returning id",
+                Long.class, model, customerId);
+
+        service.updateBike(bikeId, model + " updated");
+
+        var bike = service.getBikesWithCustomers(model, false).getFirst();
+        assertEquals(bikeId, bike.id());
+        assertFalse(bike.available());
+        assertEquals(customerId, bike.customer().getId());
+        assertNull(bike.rentedAt());
+        assertTrue(service.getBikesWithCustomers(model, true).isEmpty());
+
+        service.returnBike(customerId, bikeId);
+        service.rentBike(customerId, bikeId);
+
+        assertNotNull(rentedAt(bikeId));
+        service.returnBike(customerId, bikeId);
+        service.deleteBike(bikeId);
+        service.deleteCustomer(customerId);
+    }
+
+    @Test
     void rentalAndReturnSaveCustomerLinkInDatabase() {
         long customerId = service.createCustomer("Anna", "regular").getId();
         long bikeId = service.createBike("Stels").getId();
@@ -120,10 +193,12 @@ class PostgresRentalIT {
         assertEquals(Long.valueOf(customerId), service.getBike(bikeId).getCustomerId());
         assertNotNull(rentedAt);
 
-        assertThrows(IllegalStateException.class,
-                () -> service.createCustomerWithRental("Rejected rider", "premium", bikeId));
+        String rejectedName = "Rejected rider " + UUID.randomUUID();
+        var rejected = assertThrows(IllegalStateException.class,
+                () -> service.createCustomerWithRental(rejectedName, "premium", bikeId));
 
-        assertTrue(service.getCustomers("Rejected rider", null).isEmpty());
+        assertEquals("Велосипед уже выдан", rejected.getMessage());
+        assertTrue(service.getCustomers(rejectedName, null).isEmpty());
         assertEquals(Long.valueOf(customerId), service.getBike(bikeId).getCustomerId());
         assertEquals(rentedAt, rentedAt(bikeId));
         service.returnBike(customerId, bikeId);

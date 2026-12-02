@@ -1,4 +1,4 @@
-package app;
+package app.model;
 
 public abstract class Customer {
     private final long id;
@@ -9,7 +9,7 @@ public abstract class Customer {
         this.name = name;
     }
 
-    static Customer of(long id, String name, String type) {
+    public static Customer of(long id, String name, String type) {
         return switch (type) {
             case "regular" -> new RegularCustomer(id, name);
             case "premium" -> new PremiumCustomer(id, name);

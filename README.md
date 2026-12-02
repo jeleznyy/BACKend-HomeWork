@@ -11,6 +11,8 @@ HTTP-сервис проката велосипедов. Java 21, Maven, Spring 
 `POST /customers/with-rental` создаёт клиента и сразу выдаёт ему велосипед
 
 `GET /bikes/with-customers` показывает велосипеды, клиентов и время выдачи.
+Для свободного велосипеда и для старой выдачи с неизвестным временем поле `rentedAt` равно `null`.
+У выданного велосипеда `available: false`, и в ответе есть клиент. Время записывается при следующей выдаче после возврата.
 
 Запуск базы в Docker — `docker compose up -d --wait db`
 
@@ -20,4 +22,4 @@ HTTP-сервис проката велосипедов. Java 21, Maven, Spring 
 
 Запуск тестов — `mvn test`
 
-Тесты с PostgreSQL — `mvn -Dtest=PostgresRentalIT test` с адресом тестовой базы в `TEST_DB_URL`.
+Все тесты, включая интеграционные — `mvn verify` при запущенном Docker. Testcontainers поднимает отдельный PostgreSQL 18, а Flyway применяет к нему миграции.

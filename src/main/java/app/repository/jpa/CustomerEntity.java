@@ -1,5 +1,6 @@
-package app;
+package app.repository.jpa;
 
+import app.model.Customer;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;

@@ -1,11 +1,16 @@
-package app;
+package app.repository;
+
+import app.model.Bike;
+import app.model.BikeWithCustomer;
+import app.model.Customer;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
-class InMemoryRentalRepository implements RentalRepository {
+public class InMemoryRentalRepository implements RentalRepository {
     private final Map<Long, Bike> bikes = new HashMap<>();
     private final Map<Long, Customer> customers = new HashMap<>();
     private long nextBikeId = 1;
@@ -29,14 +34,17 @@ class InMemoryRentalRepository implements RentalRepository {
     }
 
     @Override
-    public List<Bike> findAllBikes() {
-        return new ArrayList<>(bikes.values());
+    public List<Bike> findBikes(String model, Boolean available) {
+        return bikes.values().stream()
+                .filter(bike -> model == null || bike.getModel().contains(model))
+                .filter(bike -> available == null || bike.isAvailable() == available)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     @Override
-    public List<BikeWithCustomer> findAllBikesWithCustomers() {
+    public List<BikeWithCustomer> findBikesWithCustomers(String model, Boolean available) {
         List<BikeWithCustomer> result = new ArrayList<>();
-        for (Bike bike : bikes.values()) {
+        for (Bike bike : findBikes(model, available)) {
             Customer customer = customers.get(bike.getCustomerId());
             result.add(new BikeWithCustomer(bike.getId(), bike.getModel(), bike.isAvailable(), null, customer));
         }
@@ -71,8 +79,11 @@ class InMemoryRentalRepository implements RentalRepository {
     }
 
     @Override
-    public List<Customer> findAllCustomers() {
-        return new ArrayList<>(customers.values());
+    public List<Customer> findCustomers(String name, String type) {
+        return customers.values().stream()
+                .filter(customer -> name == null || customer.getName().contains(name))
+                .filter(customer -> type == null || customer.getType().equals(type))
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     @Override

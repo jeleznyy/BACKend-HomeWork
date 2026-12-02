@@ -1,5 +1,6 @@
-package app;
+package app.web;
 
+import app.service.NotFoundException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;

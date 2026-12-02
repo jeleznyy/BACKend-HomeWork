@@ -1,5 +1,7 @@
-package app;
+package app.web;
 
+import app.repository.InMemoryRentalRepository;
+import app.service.RentalService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;

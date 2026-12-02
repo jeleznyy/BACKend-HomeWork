@@ -1,5 +1,8 @@
-package app;
+package app.web;
 
+import app.model.Bike;
+import app.model.BikeWithCustomer;
+import app.service.RentalService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;

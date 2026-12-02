@@ -1,4 +1,4 @@
-package app;
+package app.model;
 
 public class PremiumCustomer extends Customer {
     public PremiumCustomer(long id, String name) {

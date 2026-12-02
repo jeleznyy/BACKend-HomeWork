@@ -1,4 +1,4 @@
-package app;
+package app.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

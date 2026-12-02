@@ -1,5 +1,8 @@
-package app;
+package app.service;
 
+import app.model.Bike;
+import app.model.Customer;
+import app.repository.InMemoryRentalRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

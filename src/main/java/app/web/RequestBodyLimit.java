@@ -1,4 +1,4 @@
-package app;
+package app.web;
 
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
