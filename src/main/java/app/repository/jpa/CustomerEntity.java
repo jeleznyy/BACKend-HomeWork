@@ -21,10 +21,14 @@ public class CustomerEntity {
     @Column(nullable = false, length = 10)
     private String type;
 
+    @Column(name = "owner_id", nullable = false, updatable = false)
+    private long ownerId;
+
     protected CustomerEntity() {
     }
 
-    CustomerEntity(String name, String type) {
+    CustomerEntity(String name, String type, long ownerId) {
+        this.ownerId = ownerId;
         update(name, type);
     }
 

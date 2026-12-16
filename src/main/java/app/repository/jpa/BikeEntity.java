@@ -1,7 +1,6 @@
 package app.repository.jpa;
 
 import app.model.Bike;
-import app.model.BikeWithCustomer;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -50,10 +49,5 @@ public class BikeEntity {
 
     Bike toBike() {
         return new Bike(id, model, customer == null ? null : customer.getId());
-    }
-
-    BikeWithCustomer toBikeWithCustomer() {
-        return new BikeWithCustomer(id, model, customer == null, rentedAt,
-                customer == null ? null : customer.toCustomer());
     }
 }

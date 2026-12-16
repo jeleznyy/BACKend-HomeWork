@@ -1,6 +1,8 @@
 package app.repository.jpa;
 
+import app.model.AccountAccess;
 import app.model.Bike;
+import app.model.BikeSummary;
 import app.model.BikeWithCustomer;
 import app.model.Customer;
 import app.service.RentalService;
@@ -36,6 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @Import(PostgresRentalIT.DatabaseConfig.class)
 class PostgresRentalIT {
+    private static final AccountAccess ADMIN = new AccountAccess(1, true);
+
     @Autowired
     private RentalService service;
 
@@ -57,23 +61,23 @@ class PostgresRentalIT {
     @Test
     void bikeListLoadsFortyCustomersInOneQuery() {
         String model = "Test list " + UUID.randomUUID();
-        Bike free = service.createBike(model);
+        Bike free = service.createBike(ADMIN, model);
         var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         long before = statistics.getPrepareStatementCount();
 
-        var smallList = service.getBikesWithCustomers(model, null);
+        var smallList = service.getBikesWithCustomers(ADMIN, model, null);
 
         assertEquals(1L, statistics.getPrepareStatementCount() - before);
         assertEquals(1, smallList.size());
 
         var rentals = new ArrayList<RentalService.RentalReceipt>();
         for (int i = 0; i < 40; i++) {
-            Bike bike = service.createBike(model);
-            rentals.add(service.createCustomerWithRental("Rider " + i, "regular", bike.getId()));
+            Bike bike = service.createBike(ADMIN, model);
+            rentals.add(service.createCustomerWithRental(ADMIN, "Rider " + i, "regular", bike.getId()));
         }
         before = statistics.getPrepareStatementCount();
 
-        var bikes = service.getBikesWithCustomers(model, null);
+        var bikes = service.getBikesWithCustomers(ADMIN, model, null);
 
         assertEquals(1L, statistics.getPrepareStatementCount() - before);
         assertEquals(41, bikes.size());
@@ -88,129 +92,129 @@ class PostgresRentalIT {
             assertEquals("Rider " + i, item.customer().getName());
             assertNotNull(item.rentedAt());
 
-            service.returnBike(rental.customer().getId(), rental.bike().getId());
-            service.deleteBike(rental.bike().getId());
-            service.deleteCustomer(rental.customer().getId());
+            service.returnBike(ADMIN, rental.customer().getId(), rental.bike().getId());
+            service.deleteBike(ADMIN, rental.bike().getId());
+            service.deleteCustomer(ADMIN, rental.customer().getId());
         }
-        service.deleteBike(free.getId());
+        service.deleteBike(ADMIN, free.getId());
     }
 
     @Test
     void listFiltersMatchLiteralSubstringsAndAvailability() {
         String marker = "Match " + UUID.randomUUID();
         String fragment = marker + "%_\\";
-        Bike free = service.createBike(fragment + " free");
-        Bike occupied = service.createBike(fragment + " occupied");
-        Bike other = service.createBike(marker + "12 other");
-        Customer regular = service.createCustomer(fragment + " regular", "regular");
-        Customer premium = service.createCustomer(fragment + " premium", "premium");
-        service.rentBike(regular.getId(), occupied.getId());
+        Bike free = service.createBike(ADMIN, fragment + " free");
+        Bike occupied = service.createBike(ADMIN, fragment + " occupied");
+        Bike other = service.createBike(ADMIN, marker + "12 other");
+        Customer regular = service.createCustomer(ADMIN, fragment + " regular", "regular");
+        Customer premium = service.createCustomer(ADMIN, fragment + " premium", "premium");
+        service.rentBike(ADMIN, regular.getId(), occupied.getId());
 
         assertEquals(List.of(free.getId(), occupied.getId()),
-                service.getBikes(fragment, null).stream().map(Bike::getId).toList());
+                service.getBikes(ADMIN, fragment, null).stream().map(BikeSummary::id).toList());
         assertEquals(List.of(free.getId()),
-                service.getBikes(fragment, true).stream().map(Bike::getId).toList());
+                service.getBikes(ADMIN, fragment, true).stream().map(BikeSummary::id).toList());
         assertEquals(List.of(occupied.getId()),
-                service.getBikes(fragment, false).stream().map(Bike::getId).toList());
+                service.getBikes(ADMIN, fragment, false).stream().map(BikeSummary::id).toList());
         assertEquals(List.of(occupied.getId()),
-                service.getBikesWithCustomers(fragment, false).stream().map(BikeWithCustomer::id).toList());
+                service.getBikesWithCustomers(ADMIN, fragment, false).stream().map(BikeWithCustomer::id).toList());
         assertEquals(List.of(free.getId()),
-                service.getBikesWithCustomers(fragment, true).stream().map(BikeWithCustomer::id).toList());
-        assertTrue(service.getBikes("m" + marker.substring(1), null).isEmpty());
+                service.getBikesWithCustomers(ADMIN, fragment, true).stream().map(BikeWithCustomer::id).toList());
+        assertTrue(service.getBikes(ADMIN, "m" + marker.substring(1), null).isEmpty());
         assertEquals(List.of(regular.getId(), premium.getId()),
-                service.getCustomers(fragment, null).stream().map(Customer::getId).toList());
+                service.getCustomers(ADMIN, fragment, null).stream().map(Customer::getId).toList());
         assertEquals(List.of(premium.getId()),
-                service.getCustomers(fragment, "premium").stream().map(Customer::getId).toList());
-        assertTrue(service.getBikes(marker + "\0", null).isEmpty());
-        assertTrue(service.getBikesWithCustomers(marker + "\0", null).isEmpty());
-        assertTrue(service.getCustomers(marker + "\0", null).isEmpty());
+                service.getCustomers(ADMIN, fragment, "premium").stream().map(Customer::getId).toList());
+        assertTrue(service.getBikes(ADMIN, marker + "\0", null).isEmpty());
+        assertTrue(service.getBikesWithCustomers(ADMIN, marker + "\0", null).isEmpty());
+        assertTrue(service.getCustomers(ADMIN, marker + "\0", null).isEmpty());
 
-        service.returnBike(regular.getId(), occupied.getId());
-        service.deleteBike(occupied.getId());
-        service.deleteBike(free.getId());
-        service.deleteBike(other.getId());
-        service.deleteCustomer(regular.getId());
-        service.deleteCustomer(premium.getId());
+        service.returnBike(ADMIN, regular.getId(), occupied.getId());
+        service.deleteBike(ADMIN, occupied.getId());
+        service.deleteBike(ADMIN, free.getId());
+        service.deleteBike(ADMIN, other.getId());
+        service.deleteCustomer(ADMIN, regular.getId());
+        service.deleteCustomer(ADMIN, premium.getId());
     }
 
     @Test
     void legacyRentalKeepsUnknownTimeUntilBikeIsRentedAgain() {
         String model = "Legacy rental " + UUID.randomUUID();
-        long customerId = service.createCustomer("Legacy rider", "regular").getId();
+        long customerId = service.createCustomer(ADMIN, "Legacy rider", "regular").getId();
         long bikeId = jdbc.queryForObject("insert into bikes (model, customer_id) values (?, ?) returning id",
                 Long.class, model, customerId);
 
-        service.updateBike(bikeId, model + " updated");
+        service.updateBike(ADMIN, bikeId, model + " updated");
 
-        var bike = service.getBikesWithCustomers(model, false).getFirst();
+        var bike = service.getBikesWithCustomers(ADMIN, model, false).getFirst();
         assertEquals(bikeId, bike.id());
         assertFalse(bike.available());
         assertEquals(customerId, bike.customer().getId());
         assertNull(bike.rentedAt());
-        assertTrue(service.getBikesWithCustomers(model, true).isEmpty());
+        assertTrue(service.getBikesWithCustomers(ADMIN, model, true).isEmpty());
 
-        service.returnBike(customerId, bikeId);
-        service.rentBike(customerId, bikeId);
+        service.returnBike(ADMIN, customerId, bikeId);
+        service.rentBike(ADMIN, customerId, bikeId);
 
         assertNotNull(rentedAt(bikeId));
-        service.returnBike(customerId, bikeId);
-        service.deleteBike(bikeId);
-        service.deleteCustomer(customerId);
+        service.returnBike(ADMIN, customerId, bikeId);
+        service.deleteBike(ADMIN, bikeId);
+        service.deleteCustomer(ADMIN, customerId);
     }
 
     @Test
     void rentalAndReturnSaveCustomerLinkInDatabase() {
-        long customerId = service.createCustomer("Anna", "regular").getId();
-        long bikeId = service.createBike("Stels").getId();
+        long customerId = service.createCustomer(ADMIN, "Anna", "regular").getId();
+        long bikeId = service.createBike(ADMIN, "Stels").getId();
 
-        service.rentBike(customerId, bikeId);
+        service.rentBike(ADMIN, customerId, bikeId);
 
-        assertEquals(Long.valueOf(customerId), service.getBike(bikeId).getCustomerId());
+        assertEquals(Long.valueOf(customerId), service.getBike(ADMIN, bikeId).customerId());
         assertEquals("Anna", jdbc.queryForObject("""
                 select c.name from bikes b join customers c on b.customer_id = c.id where b.id = ?
                 """, String.class, bikeId));
-        assertThrows(IllegalStateException.class, () -> service.deleteCustomer(customerId));
+        assertThrows(IllegalStateException.class, () -> service.deleteCustomer(ADMIN, customerId));
         OffsetDateTime rentedAt = rentedAt(bikeId);
         assertNotNull(rentedAt);
 
-        service.updateBike(bikeId, "Trek");
+        service.updateBike(ADMIN, bikeId, "Trek");
         assertEquals(rentedAt, rentedAt(bikeId));
 
-        service.returnBike(customerId, bikeId);
+        service.returnBike(ADMIN, customerId, bikeId);
 
         assertNull(jdbc.queryForObject("select customer_id from bikes where id = ?", Long.class, bikeId));
         assertNull(rentedAt(bikeId));
-        service.deleteBike(bikeId);
-        service.deleteCustomer(customerId);
+        service.deleteBike(ADMIN, bikeId);
+        service.deleteCustomer(ADMIN, customerId);
     }
 
     @Test
     void occupiedBikeRollsBackNewCustomer() {
-        long bikeId = service.createBike("Stels").getId();
-        var rental = service.createCustomerWithRental("First rider", "regular", bikeId);
+        long bikeId = service.createBike(ADMIN, "Stels").getId();
+        var rental = service.createCustomerWithRental(ADMIN, "First rider", "regular", bikeId);
         long customerId = rental.customer().getId();
         OffsetDateTime rentedAt = rentedAt(bikeId);
-        assertEquals(Long.valueOf(customerId), service.getBike(bikeId).getCustomerId());
+        assertEquals(Long.valueOf(customerId), service.getBike(ADMIN, bikeId).customerId());
         assertNotNull(rentedAt);
 
         String rejectedName = "Rejected rider " + UUID.randomUUID();
         var rejected = assertThrows(IllegalStateException.class,
-                () -> service.createCustomerWithRental(rejectedName, "premium", bikeId));
+                () -> service.createCustomerWithRental(ADMIN, rejectedName, "premium", bikeId));
 
         assertEquals("Велосипед уже выдан", rejected.getMessage());
-        assertTrue(service.getCustomers(rejectedName, null).isEmpty());
-        assertEquals(Long.valueOf(customerId), service.getBike(bikeId).getCustomerId());
+        assertTrue(service.getCustomers(ADMIN, rejectedName, null).isEmpty());
+        assertEquals(Long.valueOf(customerId), service.getBike(ADMIN, bikeId).customerId());
         assertEquals(rentedAt, rentedAt(bikeId));
-        service.returnBike(customerId, bikeId);
-        service.deleteBike(bikeId);
-        service.deleteCustomer(customerId);
+        service.returnBike(ADMIN, customerId, bikeId);
+        service.deleteBike(ADMIN, bikeId);
+        service.deleteCustomer(ADMIN, customerId);
     }
 
     @Test
     void concurrentRentalsRespectCustomerLimit() throws Exception {
-        long customerId = service.createCustomer("Oleg", "regular").getId();
-        long firstBike = service.createBike("Stels").getId();
-        long secondBike = service.createBike("Trek").getId();
+        long customerId = service.createCustomer(ADMIN, "Oleg", "regular").getId();
+        long firstBike = service.createBike(ADMIN, "Stels").getId();
+        long secondBike = service.createBike(ADMIN, "Trek").getId();
         CyclicBarrier start = new CyclicBarrier(2);
 
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -223,17 +227,17 @@ class PostgresRentalIT {
             assertEquals(1L, jdbc.queryForObject(
                     "select count(*) from bikes where customer_id = ?", Long.class, customerId));
 
-            service.returnBike(customerId, firstRented ? firstBike : secondBike);
-            service.deleteBike(firstBike);
-            service.deleteBike(secondBike);
-            service.deleteCustomer(customerId);
+            service.returnBike(ADMIN, customerId, firstRented ? firstBike : secondBike);
+            service.deleteBike(ADMIN, firstBike);
+            service.deleteBike(ADMIN, secondBike);
+            service.deleteCustomer(ADMIN, customerId);
         }
     }
 
     private boolean tryRent(CyclicBarrier start, long customerId, long bikeId) throws Exception {
         start.await(5, TimeUnit.SECONDS);
         try {
-            service.rentBike(customerId, bikeId);
+            service.rentBike(ADMIN, customerId, bikeId);
             return true;
         } catch (IllegalStateException rejected) {
             return false;

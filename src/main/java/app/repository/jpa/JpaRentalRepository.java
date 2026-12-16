@@ -1,6 +1,7 @@
 package app.repository.jpa;
 
 import app.model.Bike;
+import app.model.BikeSummary;
 import app.model.BikeWithCustomer;
 import app.model.Customer;
 import app.repository.RentalRepository;
@@ -26,8 +27,8 @@ class JpaRentalRepository implements RentalRepository {
     }
 
     @Override
-    public Bike findBike(long id) {
-        return bikes.findById(id).map(BikeEntity::toBike).orElse(null);
+    public BikeSummary findBike(long id, Long ownerId) {
+        return bikes.findBike(id, ownerId).orElse(null);
     }
 
     @Override
@@ -36,21 +37,19 @@ class JpaRentalRepository implements RentalRepository {
     }
 
     @Override
-    public List<Bike> findBikes(String model, Boolean available) {
+    public List<BikeSummary> findBikes(String model, Boolean available, Long ownerId) {
         if (containsNul(model)) {
             return new ArrayList<>();
         }
-        return new ArrayList<>(bikes.findBikes(model, available));
+        return new ArrayList<>(bikes.findBikes(model, available, ownerId));
     }
 
     @Override
-    public List<BikeWithCustomer> findBikesWithCustomers(String model, Boolean available) {
+    public List<BikeWithCustomer> findBikesWithCustomers(String model, Boolean available, Long ownerId) {
         if (containsNul(model)) {
             return List.of();
         }
-        return bikes.findWithCustomers(model, available).stream()
-                .map(BikeEntity::toBikeWithCustomer)
-                .toList();
+        return bikes.findWithCustomers(model, available, ownerId);
     }
 
     @Override
@@ -67,26 +66,26 @@ class JpaRentalRepository implements RentalRepository {
     }
 
     @Override
-    public Customer createCustomer(String name, String type) {
-        return customers.save(new CustomerEntity(name, type)).toCustomer();
+    public Customer createCustomer(String name, String type, long ownerId) {
+        return customers.save(new CustomerEntity(name, type, ownerId)).toCustomer();
     }
 
     @Override
-    public Customer findCustomer(long id) {
-        return customers.findById(id).map(CustomerEntity::toCustomer).orElse(null);
+    public Customer findCustomer(long id, Long ownerId) {
+        return customers.findVisible(id, ownerId).map(CustomerEntity::toCustomer).orElse(null);
     }
 
     @Override
-    public Customer findCustomerForUpdate(long id) {
-        return customers.findForUpdate(id).map(CustomerEntity::toCustomer).orElse(null);
+    public Customer findCustomerForUpdate(long id, Long ownerId) {
+        return customers.findForUpdate(id, ownerId).map(CustomerEntity::toCustomer).orElse(null);
     }
 
     @Override
-    public List<Customer> findCustomers(String name, String type) {
+    public List<Customer> findCustomers(String name, String type, Long ownerId) {
         if (containsNul(name)) {
             return new ArrayList<>();
         }
-        return customers.findMatching(name, type).stream()
+        return customers.findMatching(name, type, ownerId).stream()
                 .map(CustomerEntity::toCustomer)
                 .collect(Collectors.toCollection(ArrayList::new));
     }
