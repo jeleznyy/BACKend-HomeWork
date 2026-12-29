@@ -1,7 +1,9 @@
 package app.repository.jpa;
 
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -9,6 +11,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,6 +51,14 @@ class AccessApiIT {
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final JsonMapper json = JsonMapper.builder().build();
+
+    @BeforeEach
+    void clearTestData(@Autowired JdbcTemplate jdbc) {
+        // Две старые выдачи и их клиент созданы до миграции V3.
+        jdbc.update("delete from bikes where id not in (?, ?)", OLD_BIKE_ID, DATED_BIKE_ID);
+        jdbc.update("delete from customers where id <> ?", LEGACY_CUSTOMER_ID);
+        jdbc.update("delete from accounts where role = 'USER'");
+    }
 
     @Test
     void registrationAuthenticationAndFleetPermissions() throws Exception {
@@ -189,6 +200,8 @@ class AccessApiIT {
     }
 
     @Test
+    @Sql(statements = "update bikes set customer_id = " + LEGACY_CUSTOMER_ID
+            + ", rented_at = null where id = " + OLD_BIKE_ID, executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
     void priorFlywayDataRetainsCustomersAndRentalDatesAndCanBeServiced() throws Exception {
         var rider = register("legacy.rider");
         request(404, "GET", LEGACY_CUSTOMER, rider, null);

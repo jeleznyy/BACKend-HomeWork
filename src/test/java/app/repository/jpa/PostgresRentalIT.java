@@ -17,12 +17,12 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @Import(PostgresRentalIT.DatabaseConfig.class)
+@Sql(statements = "truncate table bikes, customers restart identity")
 class PostgresRentalIT {
     private static final AccountAccess ADMIN = new AccountAccess(1, true);
 
@@ -61,7 +62,7 @@ class PostgresRentalIT {
 
     @Test
     void bikeListLoadsFortyCustomersInOneQuery() {
-        String model = "Test list " + UUID.randomUUID();
+        String model = "Test list";
         Bike free = service.createBike(ADMIN, model);
         var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         long before = statistics.getPrepareStatementCount();
@@ -92,21 +93,16 @@ class PostgresRentalIT {
             assertEquals(rental.customer().getId(), item.customer().getId());
             assertEquals("Rider " + i, item.customer().getName());
             assertNotNull(item.rentedAt());
-
-            service.returnBike(ADMIN, rental.customer().getId(), rental.bike().getId());
-            service.deleteBike(ADMIN, rental.bike().getId());
-            service.deleteCustomer(ADMIN, rental.customer().getId());
         }
-        service.deleteBike(ADMIN, free.getId());
     }
 
     @Test
     void listFiltersMatchLiteralSubstringsAndAvailability() {
-        String marker = "Match " + UUID.randomUUID();
+        String marker = "Match";
         String fragment = marker + "%_\\";
         Bike free = service.createBike(ADMIN, fragment + " free");
         Bike occupied = service.createBike(ADMIN, fragment + " occupied");
-        Bike other = service.createBike(ADMIN, marker + "12 other");
+        service.createBike(ADMIN, marker + "12 other");
         Customer regular = service.createCustomer(ADMIN, fragment + " regular", "regular");
         Customer premium = service.createCustomer(ADMIN, fragment + " premium", "premium");
         service.rentBike(ADMIN, regular.getId(), occupied.getId());
@@ -121,7 +117,7 @@ class PostgresRentalIT {
                 service.getBikesWithCustomers(ADMIN, fragment, false).stream().map(BikeWithCustomer::id).toList());
         assertEquals(List.of(free.getId()),
                 service.getBikesWithCustomers(ADMIN, fragment, true).stream().map(BikeWithCustomer::id).toList());
-        assertTrue(service.getBikes(ADMIN, "m" + marker.substring(1), null).isEmpty());
+        assertTrue(service.getBikes(ADMIN, "match", null).isEmpty());
         assertEquals(List.of(regular.getId(), premium.getId()),
                 service.getCustomers(ADMIN, fragment, null).stream().map(Customer::getId).toList());
         assertEquals(List.of(premium.getId()),
@@ -129,18 +125,11 @@ class PostgresRentalIT {
         assertTrue(service.getBikes(ADMIN, marker + "\0", null).isEmpty());
         assertTrue(service.getBikesWithCustomers(ADMIN, marker + "\0", null).isEmpty());
         assertTrue(service.getCustomers(ADMIN, marker + "\0", null).isEmpty());
-
-        service.returnBike(ADMIN, regular.getId(), occupied.getId());
-        service.deleteBike(ADMIN, occupied.getId());
-        service.deleteBike(ADMIN, free.getId());
-        service.deleteBike(ADMIN, other.getId());
-        service.deleteCustomer(ADMIN, regular.getId());
-        service.deleteCustomer(ADMIN, premium.getId());
     }
 
     @Test
     void legacyRentalKeepsUnknownTimeUntilBikeIsRentedAgain() {
-        String model = "Legacy rental " + UUID.randomUUID();
+        String model = "Legacy rental";
         long customerId = service.createCustomer(ADMIN, "Legacy rider", "regular").getId();
         long bikeId = jdbc.queryForObject("insert into bikes (model, customer_id) values (?, ?) returning id",
                 Long.class, model, customerId);
@@ -158,9 +147,6 @@ class PostgresRentalIT {
         service.rentBike(ADMIN, customerId, bikeId);
 
         assertNotNull(rentedAt(bikeId));
-        service.returnBike(ADMIN, customerId, bikeId);
-        service.deleteBike(ADMIN, bikeId);
-        service.deleteCustomer(ADMIN, customerId);
     }
 
     @Test
@@ -185,8 +171,6 @@ class PostgresRentalIT {
 
         assertNull(jdbc.queryForObject("select customer_id from bikes where id = ?", Long.class, bikeId));
         assertNull(rentedAt(bikeId));
-        service.deleteBike(ADMIN, bikeId);
-        service.deleteCustomer(ADMIN, customerId);
     }
 
     @Test
@@ -198,7 +182,7 @@ class PostgresRentalIT {
         assertEquals(Long.valueOf(customerId), service.getBike(ADMIN, bikeId).customerId());
         assertNotNull(rentedAt);
 
-        String rejectedName = "Rejected rider " + UUID.randomUUID();
+        String rejectedName = "Rejected rider";
         var rejected = assertThrows(ConflictException.class,
                 () -> service.createCustomerWithRental(ADMIN, rejectedName, "premium", bikeId));
 
@@ -206,9 +190,6 @@ class PostgresRentalIT {
         assertTrue(service.getCustomers(ADMIN, rejectedName, null).isEmpty());
         assertEquals(Long.valueOf(customerId), service.getBike(ADMIN, bikeId).customerId());
         assertEquals(rentedAt, rentedAt(bikeId));
-        service.returnBike(ADMIN, customerId, bikeId);
-        service.deleteBike(ADMIN, bikeId);
-        service.deleteCustomer(ADMIN, customerId);
     }
 
     @Test
@@ -227,11 +208,6 @@ class PostgresRentalIT {
             assertNotEquals(firstRented, secondRented);
             assertEquals(1L, jdbc.queryForObject(
                     "select count(*) from bikes where customer_id = ?", Long.class, customerId));
-
-            service.returnBike(ADMIN, customerId, firstRented ? firstBike : secondBike);
-            service.deleteBike(ADMIN, firstBike);
-            service.deleteBike(ADMIN, secondBike);
-            service.deleteCustomer(ADMIN, customerId);
         }
     }
 
