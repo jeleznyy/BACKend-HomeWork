@@ -1,5 +1,6 @@
 package app.repository.jpa;
 
+import app.model.AccountInfo;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -9,6 +10,8 @@ import java.util.Optional;
 
 public interface AccountJpaRepository extends JpaRepository<AccountEntity, Long> {
     Optional<AccountEntity> findByUsername(String username);
+
+    Optional<AccountInfo> findInfoByUsername(String username);
 
     boolean existsByUsernameAndPasswordHashIsNull(String username);
 

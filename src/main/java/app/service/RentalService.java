@@ -57,7 +57,7 @@ public class RentalService {
         requireAdmin(access);
         Bike bike = requireBike(repository.findBikeForUpdate(id));
         if (!bike.isAvailable()) {
-            throw new IllegalStateException("Нельзя удалить велосипед, пока он в прокате");
+            throw new ConflictException("Нельзя удалить велосипед, пока он в прокате");
         }
         repository.deleteBike(id);
     }
@@ -93,7 +93,7 @@ public class RentalService {
         requireCustomer(repository.findCustomerForUpdate(id, access.ownerFilter()));
         Customer customer = Customer.of(id, checkText(name, "name"), checkType(type));
         if (repository.countRentedBikes(id) > customer.getBikeLimit()) {
-            throw new IllegalStateException("Сначала верните лишние велосипеды, затем меняйте тариф");
+            throw new ConflictException("Сначала верните лишние велосипеды, затем меняйте тариф");
         }
         repository.saveCustomer(customer);
         return customer;
@@ -103,7 +103,7 @@ public class RentalService {
     public void deleteCustomer(AccountAccess access, long id) {
         requireCustomer(repository.findCustomerForUpdate(id, access.ownerFilter()));
         if (repository.countRentedBikes(id) > 0) {
-            throw new IllegalStateException("Нельзя удалить клиента, пока он не вернул велосипеды");
+            throw new ConflictException("Нельзя удалить клиента, пока он не вернул велосипеды");
         }
         repository.deleteCustomer(id);
     }
@@ -113,10 +113,10 @@ public class RentalService {
         Customer customer = requireCustomer(repository.findCustomerForUpdate(customerId, access.ownerFilter()));
         Bike bike = requireBike(repository.findBikeForUpdate(bikeId));
         if (!bike.isAvailable()) {
-            throw new IllegalStateException("Велосипед уже выдан");
+            throw new ConflictException("Велосипед уже выдан");
         }
         if (repository.countRentedBikes(customerId) >= customer.getBikeLimit()) {
-            throw new IllegalStateException("Достигнут лимит велосипедов для этого тарифа");
+            throw new ConflictException("Достигнут лимит велосипедов для этого тарифа");
         }
         Bike rented = bike.rentTo(customerId);
         repository.saveBike(rented);
@@ -128,10 +128,10 @@ public class RentalService {
         requireCustomer(repository.findCustomerForUpdate(customerId, access.ownerFilter()));
         Bike bike = requireBike(repository.findBikeForUpdate(bikeId));
         if (bike.isAvailable()) {
-            throw new IllegalStateException("Этот велосипед уже находится в пункте проката");
+            throw new ConflictException("Этот велосипед уже находится в пункте проката");
         }
         if (bike.getCustomerId() != customerId) {
-            throw new IllegalStateException("Велосипед выдан другому клиенту");
+            throw new ConflictException("Велосипед выдан другому клиенту");
         }
         Bike returned = bike.returnToShop();
         repository.saveBike(returned);
@@ -166,6 +166,9 @@ public class RentalService {
     }
 
     private String checkText(String text, String field) {
+        if (text != null && text.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException(field + ": нулевой символ недопустим");
+        }
         String normalized = text == null ? "" : text.trim();
         if (normalized.isBlank() || normalized.length() > 100) {
             throw new IllegalArgumentException(field + ": нужна непустая строка до 100 символов");

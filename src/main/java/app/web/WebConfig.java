@@ -3,6 +3,7 @@ package app.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -31,6 +32,11 @@ class WebConfig implements WebMvcConfigurer {
                 RequestParam annotation = parameter.getParameterAnnotation(RequestParam.class);
                 if (annotation != null) {
                     allowed.add(annotation.name());
+                } else if (parameter.hasParameterAnnotation(ModelAttribute.class)
+                        && parameter.getParameterType().isRecord()) {
+                    for (var component : parameter.getParameterType().getRecordComponents()) {
+                        allowed.add(component.getName());
+                    }
                 }
             }
             for (var entry : request.getParameterMap().entrySet()) {

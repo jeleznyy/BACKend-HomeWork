@@ -1,6 +1,7 @@
 package app.service;
 
 import app.model.AccountAccess;
+import app.model.AccountInfo;
 import app.model.AccountRole;
 import app.repository.jpa.AccountEntity;
 import app.repository.jpa.AccountJpaRepository;
@@ -11,7 +12,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -25,12 +25,12 @@ class AccountServiceTest {
 
     @Test
     void registersNormalizedUsernameWithEncodedPassword() {
-        AccountEntity registered = mock(AccountEntity.class);
+        var registered = new AccountInfo(42, "rider", AccountRole.USER);
         when(passwords.encode("test-password")).thenReturn("hash");
         when(accounts.registerUser("rider", "hash")).thenReturn(1);
-        when(accounts.findByUsername("rider")).thenReturn(Optional.of(registered));
+        when(accounts.findInfoByUsername("rider")).thenReturn(Optional.of(registered));
 
-        assertSame(registered, service.register("Rider", "test-password"));
+        assertEquals(registered, service.register("Rider", "test-password"));
     }
 
     @Test
@@ -38,7 +38,7 @@ class AccountServiceTest {
         when(passwords.encode("test-password")).thenReturn("hash");
         when(accounts.registerUser("rider", "hash")).thenReturn(0);
 
-        assertThrows(IllegalStateException.class, () -> service.register("RIDER", "test-password"));
+        assertThrows(ConflictException.class, () -> service.register("RIDER", "test-password"));
     }
 
     @Test

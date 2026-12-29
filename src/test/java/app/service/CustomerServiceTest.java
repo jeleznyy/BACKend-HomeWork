@@ -65,7 +65,7 @@ class CustomerServiceTest {
         service.rentBike(ADMIN, customer.getId(), first.getId());
         service.rentBike(ADMIN, customer.getId(), second.getId());
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(ConflictException.class,
                 () -> service.updateCustomer(ADMIN, customer.getId(), "Changed", "regular"));
         assertEquals("Anna", service.getCustomer(ADMIN, customer.getId()).getName());
         assertEquals("premium", service.getCustomer(ADMIN, customer.getId()).getType());

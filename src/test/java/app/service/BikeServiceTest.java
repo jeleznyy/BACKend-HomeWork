@@ -75,6 +75,21 @@ class BikeServiceTest {
     }
 
     @Test
+    void rejectsZeroBytesEvenAtTheEdgesBeforeTrimming() {
+        Customer customer = service.createCustomer(ADMIN, "Anna", "regular");
+        Bike bike = service.createBike(ADMIN, "Stels");
+
+        assertThrows(IllegalArgumentException.class, () -> service.createCustomer(ADMIN, "A\0B", "regular"));
+        assertThrows(IllegalArgumentException.class, () -> service.createBike(ADMIN, "A\0B"));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updateCustomer(ADMIN, customer.getId(), "\0Anna", "premium"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateBike(ADMIN, bike.getId(), "Trek\0"));
+
+        assertEquals("regular", service.getCustomer(ADMIN, customer.getId()).getType());
+        assertEquals("Stels", service.getBike(ADMIN, bike.getId()).model());
+    }
+
+    @Test
     void checksLengthAfterTrimming() {
         String text = "x".repeat(100);
 

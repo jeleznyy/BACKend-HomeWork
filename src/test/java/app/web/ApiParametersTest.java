@@ -47,6 +47,21 @@ class ApiParametersTest {
     }
 
     @Test
+    void bothBikeListsUseTheSameStrictAvailabilityFilter() throws Exception {
+        for (String path : new String[]{"/bikes", "/bikes/with-customers"}) {
+            mvc.perform(get(path).param("available", "true").param("model", "City, blue"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].model").value("City, blue"));
+            mvc.perform(get(path).param("available", "false"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$").isEmpty());
+            mvc.perform(get(path).param("available", "TRUE")).andExpect(status().isBadRequest());
+            mvc.perform(get(path).param("available", "1")).andExpect(status().isBadRequest());
+            mvc.perform(get(path).param("available", "true", "false")).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void invalidIdsAndAvailabilityAreBadRequests() throws Exception {
         mvc.perform(get("/bikes/0")).andExpect(status().isBadRequest());
         mvc.perform(get("/customers/abc")).andExpect(status().isBadRequest());

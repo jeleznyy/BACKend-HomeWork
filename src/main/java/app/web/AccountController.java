@@ -1,6 +1,6 @@
 package app.web;
 
-import app.model.AccountRole;
+import app.model.AccountInfo;
 import app.security.AccountPrincipal;
 import app.service.AccountService;
 import jakarta.validation.Valid;
@@ -29,21 +29,17 @@ class AccountController {
 
     @PostMapping(consumes = APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    AccountResponse register(@Valid @RequestBody RegistrationRequest request) {
-        var account = accounts.register(request.username(), request.password());
-        return new AccountResponse(account.getId(), account.getUsername(), account.getRole());
+    AccountInfo register(@Valid @RequestBody RegistrationRequest request) {
+        return accounts.register(request.username(), request.password());
     }
 
     @GetMapping("/me")
-    AccountResponse me(@AuthenticationPrincipal AccountPrincipal principal) {
-        return new AccountResponse(principal.access().userId(), principal.getUsername(), principal.role());
+    AccountInfo me(@AuthenticationPrincipal AccountPrincipal principal) {
+        return new AccountInfo(principal.access().userId(), principal.getUsername(), principal.role());
     }
 
     record RegistrationRequest(
             @NotBlank @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9_.-]{2,39}") String username,
             @NotBlank @Size(min = 8, max = 128) String password) {
-    }
-
-    record AccountResponse(long id, String username, AccountRole role) {
     }
 }

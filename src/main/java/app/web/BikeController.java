@@ -14,12 +14,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,17 +40,15 @@ public class BikeController {
     @GetMapping
     public List<BikeSummary> list(
             @AuthenticationPrincipal(expression = "access()") AccountAccess access,
-            @RequestParam(name = "model", required = false) String model,
-            @RequestParam(name = "available", required = false) @Pattern(regexp = "true|false") String available) {
-        return service.getBikes(access, model, available == null ? null : Boolean.valueOf(available));
+            @Valid @ModelAttribute BikeFilter filter) {
+        return service.getBikes(access, filter.model(), filter.availability());
     }
 
     @GetMapping("/with-customers")
     public List<BikeWithCustomer> listWithCustomers(
             @AuthenticationPrincipal(expression = "access()") AccountAccess access,
-            @RequestParam(name = "model", required = false) String model,
-            @RequestParam(name = "available", required = false) @Pattern(regexp = "true|false") String available) {
-        return service.getBikesWithCustomers(access, model, available == null ? null : Boolean.valueOf(available));
+            @Valid @ModelAttribute BikeFilter filter) {
+        return service.getBikesWithCustomers(access, filter.model(), filter.availability());
     }
 
     @GetMapping("/{id}")
@@ -81,6 +79,12 @@ public class BikeController {
             @AuthenticationPrincipal(expression = "access()") AccountAccess access,
             @PathVariable @Positive long id) {
         service.deleteBike(access, id);
+    }
+
+    public record BikeFilter(String model, @Pattern(regexp = "true|false") String available) {
+        Boolean availability() {
+            return available == null ? null : Boolean.valueOf(available);
+        }
     }
 
     public record BikeRequest(@NotBlank String model) {

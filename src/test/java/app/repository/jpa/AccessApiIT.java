@@ -62,6 +62,7 @@ class AccessApiIT {
         assertEquals(rider.username(), registered.path("username").asString());
         assertEquals("USER", registered.path("role").asString());
         assertFalse(registered.has("password"));
+        assertFalse(registered.has("passwordHash"));
         assertEquals(registered, get("/accounts/me", rider));
         request(401, "GET", "/accounts/me", new Credentials(rider.username(), "wrong-password"), null);
         request(409, "POST", "/accounts", null, rider.registration());
@@ -84,6 +85,25 @@ class AccessApiIT {
                 .path("model").asString());
         request(204, "DELETE", path, ADMIN, null);
         request(404, "GET", path, rider, null);
+    }
+
+    @Test
+    void rejectsZeroBytesBeforeSavingCustomersAndBikes() throws Exception {
+        var rider = register("nul.rider");
+        long id = createBike("Nul check");
+        String invalid = "A\\u0000B";
+        request(400, "POST", "/customers", rider, customer(invalid));
+        request(400, "POST", "/customers/with-rental", rider, customerWithBike(invalid, id));
+        request(400, "POST", "/bikes", ADMIN, bike(invalid));
+        request(400, "PUT", "/bikes/" + id, ADMIN, bike(invalid));
+
+        assertTrue(get("/customers", rider).isEmpty());
+        long customerId = createCustomer(rider, "Valid rider");
+        request(400, "PUT", "/customers/" + customerId, rider, customer(invalid));
+        assertEquals("Valid rider", get("/customers/" + customerId, rider).path("name").asString());
+        var bike = get("/bikes/" + id, ADMIN);
+        assertTrue(bike.path("available").asBoolean());
+        assertEquals("Nul check", bike.path("model").asString());
     }
 
     @Test

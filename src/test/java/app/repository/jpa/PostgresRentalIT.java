@@ -5,6 +5,7 @@ import app.model.Bike;
 import app.model.BikeSummary;
 import app.model.BikeWithCustomer;
 import app.model.Customer;
+import app.service.ConflictException;
 import app.service.RentalService;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
@@ -173,7 +174,7 @@ class PostgresRentalIT {
         assertEquals("Anna", jdbc.queryForObject("""
                 select c.name from bikes b join customers c on b.customer_id = c.id where b.id = ?
                 """, String.class, bikeId));
-        assertThrows(IllegalStateException.class, () -> service.deleteCustomer(ADMIN, customerId));
+        assertThrows(ConflictException.class, () -> service.deleteCustomer(ADMIN, customerId));
         OffsetDateTime rentedAt = rentedAt(bikeId);
         assertNotNull(rentedAt);
 
@@ -198,7 +199,7 @@ class PostgresRentalIT {
         assertNotNull(rentedAt);
 
         String rejectedName = "Rejected rider " + UUID.randomUUID();
-        var rejected = assertThrows(IllegalStateException.class,
+        var rejected = assertThrows(ConflictException.class,
                 () -> service.createCustomerWithRental(ADMIN, rejectedName, "premium", bikeId));
 
         assertEquals("Велосипед уже выдан", rejected.getMessage());
@@ -239,7 +240,7 @@ class PostgresRentalIT {
         try {
             service.rentBike(ADMIN, customerId, bikeId);
             return true;
-        } catch (IllegalStateException rejected) {
+        } catch (ConflictException rejected) {
             return false;
         }
     }

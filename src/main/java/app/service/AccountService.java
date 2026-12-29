@@ -1,6 +1,6 @@
 package app.service;
 
-import app.repository.jpa.AccountEntity;
+import app.model.AccountInfo;
 import app.repository.jpa.AccountJpaRepository;
 import app.security.AccountPrincipal;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -22,12 +22,12 @@ public class AccountService implements UserDetailsService {
     }
 
     @Transactional
-    public AccountEntity register(String username, String password) {
+    public AccountInfo register(String username, String password) {
         String normalized = normalize(username);
         if (accounts.registerUser(normalized, passwords.encode(password)) == 0) {
-            throw new IllegalStateException("Имя пользователя уже занято");
+            throw new ConflictException("Имя пользователя уже занято");
         }
-        return accounts.findByUsername(normalized).orElseThrow();
+        return accounts.findInfoByUsername(normalized).orElseThrow();
     }
 
     @Override

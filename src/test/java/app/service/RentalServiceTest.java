@@ -70,7 +70,7 @@ class RentalServiceTest {
         Bike second = service.createBike(ADMIN, "Trek");
         service.rentBike(ADMIN, customer.getId(), first.getId());
 
-        assertThrows(IllegalStateException.class, () -> service.rentBike(ADMIN, customer.getId(), second.getId()));
+        assertThrows(ConflictException.class, () -> service.rentBike(ADMIN, customer.getId(), second.getId()));
         assertTrue(service.getBike(ADMIN, second.getId()).available());
 
         service.returnBike(ADMIN, customer.getId(), first.getId());
@@ -90,7 +90,7 @@ class RentalServiceTest {
         service.rentBike(ADMIN, customer.getId(), second.getId());
         service.rentBike(ADMIN, customer.getId(), third.getId());
 
-        assertThrows(IllegalStateException.class, () -> service.rentBike(ADMIN, customer.getId(), fourth.getId()));
+        assertThrows(ConflictException.class, () -> service.rentBike(ADMIN, customer.getId(), fourth.getId()));
         assertEquals(3, service.getBikes(ADMIN, null, false).size());
         assertTrue(service.getBike(ADMIN, fourth.getId()).available());
     }
@@ -102,8 +102,8 @@ class RentalServiceTest {
         Bike bike = service.createBike(ADMIN, "Stels");
         service.rentBike(ADMIN, first.getId(), bike.getId());
 
-        assertThrows(IllegalStateException.class, () -> service.rentBike(ADMIN, first.getId(), bike.getId()));
-        assertThrows(IllegalStateException.class, () -> service.rentBike(ADMIN, second.getId(), bike.getId()));
+        assertThrows(ConflictException.class, () -> service.rentBike(ADMIN, first.getId(), bike.getId()));
+        assertThrows(ConflictException.class, () -> service.rentBike(ADMIN, second.getId(), bike.getId()));
         assertEquals(Long.valueOf(first.getId()), service.getBike(ADMIN, bike.getId()).customerId());
     }
 
@@ -114,7 +114,7 @@ class RentalServiceTest {
         Bike bike = service.createBike(ADMIN, "Stels");
         service.rentBike(ADMIN, first.getId(), bike.getId());
 
-        assertThrows(IllegalStateException.class, () -> service.returnBike(ADMIN, second.getId(), bike.getId()));
+        assertThrows(ConflictException.class, () -> service.returnBike(ADMIN, second.getId(), bike.getId()));
         assertFalse(service.getBike(ADMIN, bike.getId()).available());
         assertEquals(Long.valueOf(first.getId()), service.getBike(ADMIN, bike.getId()).customerId());
     }
@@ -124,10 +124,10 @@ class RentalServiceTest {
         Customer customer = service.createCustomer(ADMIN, "Oleg", "regular");
         Bike bike = service.createBike(ADMIN, "Stels");
 
-        assertThrows(IllegalStateException.class, () -> service.returnBike(ADMIN, customer.getId(), bike.getId()));
+        assertThrows(ConflictException.class, () -> service.returnBike(ADMIN, customer.getId(), bike.getId()));
         service.rentBike(ADMIN, customer.getId(), bike.getId());
         service.returnBike(ADMIN, customer.getId(), bike.getId());
-        assertThrows(IllegalStateException.class, () -> service.returnBike(ADMIN, customer.getId(), bike.getId()));
+        assertThrows(ConflictException.class, () -> service.returnBike(ADMIN, customer.getId(), bike.getId()));
         assertTrue(service.getBike(ADMIN, bike.getId()).available());
     }
 
@@ -149,8 +149,8 @@ class RentalServiceTest {
         Bike bike = service.createBike(ADMIN, "Stels");
         service.rentBike(ADMIN, customer.getId(), bike.getId());
 
-        assertThrows(IllegalStateException.class, () -> service.deleteBike(ADMIN, bike.getId()));
-        assertThrows(IllegalStateException.class, () -> service.deleteCustomer(ADMIN, customer.getId()));
+        assertThrows(ConflictException.class, () -> service.deleteBike(ADMIN, bike.getId()));
+        assertThrows(ConflictException.class, () -> service.deleteCustomer(ADMIN, customer.getId()));
         assertEquals(1, service.getBikes(ADMIN, null, null).size());
         assertEquals(1, service.getCustomers(ADMIN, null, null).size());
 
