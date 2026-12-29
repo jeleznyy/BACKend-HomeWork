@@ -63,7 +63,7 @@ class AccessApiIT {
     @Test
     void registrationAuthenticationAndFleetPermissions() throws Exception {
         var rider = new Credentials("fleet.rider", "test-rider-password");
-        assertEquals("pong", get("/ping", null).path("message").asString());
+        assertEquals("intentional-failure", get("/ping", null).path("message").asString());
 
         var challenge = request(401, "GET", "/accounts/me", null, null);
         assertTrue(challenge.headers().firstValue("WWW-Authenticate").orElseThrow().startsWith("Basic"));
